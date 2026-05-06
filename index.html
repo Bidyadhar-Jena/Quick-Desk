@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>QuickDesk – Dashboard</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&family=DM+Sans:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="sidebar-logo">
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="QuickDesk Logo" class="logo-img">
+  </div>
+
+  <nav class="sidebar-nav">
+    <a href="#dashboard" class="nav-item active" onclick="showSection('dashboard',this)">
+      <span class="nav-icon">📊</span> Dashboard
+    </a>
+    <a href="#tasks" class="nav-item" onclick="showSection('tasks',this)">
+      <span class="nav-icon">✅</span> Tasks
+    </a>
+    <a href="#notes" class="nav-item" onclick="showSection('notes',this)">
+      <span class="nav-icon">📝</span> Notes
+    </a>
+    <a href="#resources" class="nav-item" onclick="showSection('resources',this)">
+      <span class="nav-icon">🔗</span> Resources
+    </a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <div class="user-info">
+      <div class="user-avatar">{{ username[0].upper() }}</div>
+      <div class="user-details">
+        <div class="user-name">{{ username }}</div>
+        <div class="user-role">Workspace</div>
+      </div>
+    </div>
+    <a href="/logout" class="logout-btn" title="Log out">⇠</a>
+  </div>
+</aside>
+
+<!-- MAIN CONTENT -->
+<main class="main">
+
+  <!-- TOP BAR -->
+  <header class="topbar">
+    <div class="topbar-title">
+      Good day, <strong>{{ username }}</strong> 👋
+    </div>
+    <div class="topbar-sub">Your Space. Your Productivity.</div>
+  </header>
+
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}
+      <div class="flash-msg {{ cat }}">{{ msg }}</div>
+    {% endfor %}
+  {% endwith %}
+
+  <!-- ── DASHBOARD SECTION ── -->
+  <section id="dashboard" class="section active">
+    <h2 class="section-title">📊 Overview</h2>
+
+    <div class="stat-grid">
+      <div class="stat-card teal">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value">{{ total }}</div>
+        <div class="stat-label">Total Tasks</div>
+      </div>
+      <div class="stat-card green">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value">{{ completed }}</div>
+        <div class="stat-label">Completed</div>
+      </div>
+      <div class="stat-card gold">
+        <div class="stat-icon">⏳</div>
+        <div class="stat-value">{{ pending }}</div>
+        <div class="stat-label">Pending</div>
+      </div>
+      <div class="stat-card blue">
+        <div class="stat-icon">🔗</div>
+        <div class="stat-value">{{ links|length }}</div>
+        <div class="stat-label">Resources Saved</div>
+      </div>
+    </div>
+
+    <!-- Progress bar -->
+    {% if total > 0 %}
+    <div class="progress-section">
+      <div class="progress-header">
+        <span>Task Completion</span>
+        <span>{{ ((completed / total) * 100)|int }}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" style="width: {{ ((completed / total) * 100)|int }}%"></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Recent tasks preview -->
+    <div class="recent-section">
+      <h3 class="subsection-title">Recent Tasks</h3>
+      {% if tasks %}
+        <ul class="preview-list">
+          {% for task in tasks[:4] %}
+          <li class="preview-item {{ 'done' if task.done }}">
+            <span class="check-dot {{ 'checked' if task.done }}">{{ '✓' if task.done else '' }}</span>
+            {{ task.text }}
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="empty-msg">No tasks yet. Add some in the Tasks section!</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <!-- ── TASKS SECTION ── -->
+  <section id="tasks" class="section">
+    <h2 class="section-title">✅ Tasks</h2>
+
+    <form action="/add" method="POST" class="input-row">
+      <input type="text" name="task" placeholder="What needs to be done?" required>
+      <button type="submit" class="btn-add">+ Add Task</button>
+    </form>
+
+    {% if tasks %}
+    <ul class="item-list">
+      {% for task in tasks %}
+      <li class="item-card {{ 'item-done' if task.done }}">
+        <a href="/toggle/{{ loop.index0 }}" class="toggle-btn {{ 'checked' if task.done }}" title="Toggle complete">
+          {{ '✓' if task.done else '' }}
+        </a>
+        <span class="item-text">{{ task.text }}</span>
+        <a href="/delete/{{ loop.index0 }}" class="delete-btn" title="Delete" onclick="return confirm('Delete this task?')">✕</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <p>No tasks yet. Add your first task above!</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- ── NOTES SECTION ── -->
+  <section id="notes" class="section">
+    <h2 class="section-title">📝 Notes</h2>
+
+    <form action="/add_note" method="POST" class="input-row">
+      <input type="text" name="note" placeholder="Capture a thought or idea…" required>
+      <button type="submit" class="btn-add note-btn">+ Add Note</button>
+    </form>
+
+    {% if notes %}
+    <div class="notes-grid">
+      {% for note in notes %}
+      <div class="note-card" style="--hue: {{ (loop.index * 47) % 360 }}deg">
+        <p class="note-text">{{ note }}</p>
+        <a href="/delete_note/{{ loop.index0 }}" class="note-delete" title="Delete note" onclick="return confirm('Delete this note?')">✕</a>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">📝</div>
+        <p>No notes yet. Capture your first idea!</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <!-- ── RESOURCES SECTION ── -->
+  <section id="resources" class="section">
+    <h2 class="section-title">🔗 Resources</h2>
+
+    <form action="/add_link" method="POST" class="input-row two-col">
+      <input type="text" name="label" placeholder="Label (optional)">
+      <input type="text" name="link" placeholder="https://example.com" required>
+      <button type="submit" class="btn-add link-btn">+ Save Link</button>
+    </form>
+
+    {% if links %}
+    <ul class="item-list">
+      {% for link in links %}
+      <li class="item-card link-item">
+        <span class="link-icon">🌐</span>
+        <div class="link-info">
+          <a href="{{ link.url }}" target="_blank" rel="noopener" class="link-label">{{ link.label }}</a>
+          <span class="link-url">{{ link.url }}</span>
+        </div>
+        <a href="/delete_link/{{ loop.index0 }}" class="delete-btn" title="Delete" onclick="return confirm('Remove this link?')">✕</a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+      <div class="empty-state">
+        <div class="empty-icon">🔗</div>
+        <p>No resources saved yet. Add your first link!</p>
+      </div>
+    {% endif %}
+  </section>
+
+</main>
+
+<script>
+function showSection(id, el) {
+  event.preventDefault();
+  document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  el.classList.add('active');
+}
+</script>
+</body>
+</html>
